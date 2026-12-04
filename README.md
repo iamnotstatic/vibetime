@@ -25,7 +25,7 @@ vibe
 source ~/.zshrc   # or ~/.bashrc / ~/.config/fish/config.fish
 ```
 
-Running `vibe` with nothing after it sets up everything: shell hooks that wrap `claude`, `codex`, `gemini`, `aster`, and `opencode` in the terminal, plus desktop session hooks for the Claude Code, Codex, Cursor, and ZCode apps (see [Desktop apps](#desktop-apps)). The tools work exactly the same — Vibetime tracks your git state while you code and prints the endcard when you're done.
+Running `vibe` with nothing after it sets up everything: shell hooks that wrap `claude`, `codex`, `gemini`, `aster`, and `opencode` in the terminal, plus desktop session hooks for the Claude Code, Codex, Cursor, and ZCode apps and an OpenCode plugin that covers runs the wrapper never sees (see [Desktop apps](#desktop-apps)). The tools work exactly the same — Vibetime tracks your git state while you code and prints the endcard when you're done.
 
 Fish, Bash, and Zsh are detected automatically, and the matching syntax is written to that shell's rc file. `vibe init` does the same thing explicitly, and re-running it is always safe.
 
@@ -66,17 +66,18 @@ Sessions are scored by what happened in git:
 
 ## Desktop apps
 
-The Claude Code, Codex, Cursor, and ZCode **Desktop** apps never run the wrapped terminal commands, so the shell wrapper can't see them. Vibetime tracks them through session hooks instead — `vibe init` sets these up automatically. If you ran `vibe init` before desktop support existed, either re-run it or use:
+The Claude Code, Codex, Cursor, and ZCode **Desktop** apps never run the wrapped terminal commands, so the shell wrapper can't see them. OpenCode has the same gap in a different place: started by its desktop app, by T3 Code, or by `opencode run` in a script, it never goes through the shell function either. Vibetime tracks all of them — `vibe init` installs the hooks and the plugin automatically. If you ran `vibe init` before desktop support existed, either re-run it or use:
 
 ```
 vibe hooks install
 ```
 
-Either way it registers session hooks in `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, and `~/.zcode/cli/config.json` for all four apps, including one you haven't installed yet: hooks are inert config until the app exists, so if you switch apps months from now you're already tracked without re-running anything. Hooks Vibetime didn't create are never touched. From then on, every Desktop session is recorded and shows up in `vibe status`, `vibe log`, `vibe share`, and the leaderboard, exactly like a terminal session.
+Either way it registers session hooks in `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, and `~/.zcode/cli/config.json`, and an OpenCode plugin in `$XDG_CONFIG_HOME/opencode` (or `OPENCODE_CONFIG_DIR`). Hooks are inert config until the app exists, so if you switch desktop apps months from now you're already tracked without re-running anything. OpenCode is the one exception: its config directory is only used once it exists, so the plugin is added on the first session after you install OpenCode. A repair runs on every session and adds the hooks and plugin to installs that predate them, so an existing setup does not need `vibe init` again. Hooks and plugins Vibetime didn't create are never touched. From then on, every Desktop session is recorded and shows up in `vibe status`, `vibe log`, `vibe share`, and the leaderboard, exactly like a terminal session.
 
 - **Claude Code** hot-reloads its settings: just open a new Desktop session.
 - **Codex** loads the hooks at your next session. Depending on your Codex version it may first ask you to review and trust them; if codex sessions don't show up in `vibe status`, that's the cause: open Settings → Hooks in the desktop app (or run `/hooks` in the CLI), review the vibe hooks, and trust them. Needs a Codex build from May 2026 or later (when hooks became generally available). Tested on macOS and Linux. Windows is untested: the hooks include a Windows command variant, reports welcome. If Codex imported your Claude Code hooks, `vibe hooks install` replaces those copies with the Codex versions, which tag sessions as Codex and fit its 3-second SessionEnd limit.
 - **Cursor** hot-reloads `~/.cursor/hooks.json`: just open a new Agent session. Confirm the vibe hooks in Customize → Hooks if sessions don't show up. Cursor can also import Claude Code hooks when third-party configs are enabled; those copies are tagged as Cursor, not Claude. User-level hooks don't run in cloud agents. Tested on macOS. Windows and Linux reports welcome.
+- **OpenCode** loads the plugin at its next server start: restart the desktop app or T3 Code once. The plugin is a server plugin that Vibetime injects into OpenCode — it lives in `$XDG_CONFIG_HOME/opencode/plugins/vibetime/` (or under `OPENCODE_CONFIG_DIR`) and is listed in `opencode.json` (or `opencode.jsonc`); it reports session starts and activity to the same hook path as the other apps, and the automatic repair adds it to existing installs. Terminal `opencode` sessions are still the shell wrapper's, and the two never double count. Reloading an OpenCode window may end the session it opened; the next step's activity resumes that same session, so the work stays together as long as the gap is under 30 minutes.
 - **ZCode** reads its hooks from `~/.zcode/cli/config.json` when it starts and keeps new hooks switched off: quit and reopen ZCode, then open Settings → Hooks and switch on the four vibe hooks under Installed. Leave the copies of your Claude Code hooks under Legacy alone; imported, they would tag ZCode sessions as Claude. If the pinned Node path changes and `vibe hooks install` rewrites the hooks, ZCode turns them off again until you switch them back on. It has no session-end event, so a ZCode session closes after 30 idle minutes, the same way an abandoned Desktop session does. ZCode sub-agents count toward the session that started them rather than opening sessions of their own.
 
 Duration is measured the same way as the terminal: active coding time, with idle gaps over 30 minutes excluded.
@@ -175,7 +176,7 @@ vibe uninstall
 npm uninstall -g vibetime-cli
 ```
 
-`vibe uninstall` removes everything `vibe init` set up: the shell hooks in your rc file and Vibetime's desktop hooks in `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, and `~/.zcode/cli/config.json`, preserving hooks it didn't create. To stop desktop tracking alone, run `vibe hooks uninstall`. Your session data in `~/.vibe/` is preserved — delete it manually if you want a clean removal.
+`vibe uninstall` removes everything `vibe init` set up: the shell hooks in your rc file, Vibetime's desktop hooks in `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, and `~/.zcode/cli/config.json`, and its OpenCode plugin in `$XDG_CONFIG_HOME/opencode` (or `OPENCODE_CONFIG_DIR`), preserving hooks and plugins it didn't create. To stop desktop tracking alone, run `vibe hooks uninstall`. Your session data in `~/.vibe/` is preserved — delete it manually if you want a clean removal.
 
 ## Privacy
 

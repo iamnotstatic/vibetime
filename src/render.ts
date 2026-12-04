@@ -146,7 +146,9 @@ export function renderHookProblems(problems: HookProblem[]): string {
     const file = tildify(p.path);
     const why = p.kind === 'unparseable'
       ? `${file} isn't valid JSON, and the app ignores all of it until it's fixed`
-      : `its hooks run ${tildify(p.missing)}, which no longer exists · run ${PURPLE('vibe hooks install')}`;
+      : p.kind === 'unreadable'
+        ? `${file} can't be parsed as JSONC, so vibetime cannot edit this config`
+        : `its hooks run ${tildify(p.missing)}, which no longer exists · run ${PURPLE('vibe hooks install')}`;
     return `  ${PURPLE('◆')} ${p.app} isn't being tracked · ${why}\n`;
   }).join('');
 }

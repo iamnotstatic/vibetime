@@ -10,6 +10,10 @@ const home = mkdtempSync(join(tmpdir(), 'vibe-reconcile-home-'));
 process.env.HOME = home;
 process.env.VIBE_DIR = join(home, '.vibe');
 process.env.CODEX_HOME = join(home, '.codex');
+// reconcileInstall reaches OpenCode's plugin install, which reads
+// XDG_CONFIG_HOME; keep it inside this scratch home.
+process.env.XDG_CONFIG_HOME = join(home, '.config');
+delete process.env.OPENCODE_CONFIG_DIR;
 process.env.SHELL = '/bin/zsh';
 delete process.env.VIBE_SESSION;
 
