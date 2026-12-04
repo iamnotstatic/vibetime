@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { writeFileAtomic } from './write-file.js';
 import { isVibeCommand, stillRuns, type InstallMode } from './hook-command.js';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
@@ -9,7 +9,13 @@ import { PURPLE } from './colors.js';
 
 const RED = chalk.hex('#EF4444');
 
-const CLAUDE_DIR = join(homedir(), '.claude');
+// Claude Code reads its settings from CLAUDE_CONFIG_DIR when a launcher sets
+// it (the T3 Code proxy and other wrappers do), so hooks written only under
+// ~/.claude never run for those sessions: Vibetime sees no start, no end, and
+// nothing to submit. Follow the same variable Claude follows.
+export const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR?.trim()
+  ? resolve(process.env.CLAUDE_CONFIG_DIR)
+  : join(homedir(), '.claude');
 export const SETTINGS_PATH = join(CLAUDE_DIR, 'settings.json');
 
 // Claude Code hook event -> the internal `vibe __hook <event>` we dispatch to.
