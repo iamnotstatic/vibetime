@@ -13,6 +13,10 @@ const home = mkdtempSync(join(tmpdir(), 'vibe-adopt-home-'));
 process.env.HOME = home;
 process.env.VIBE_DIR = join(home, '.vibe');
 process.env.CODEX_HOME = join(home, '.codex');
+// Opening a session runs the repair, which resolves OpenCode's config through
+// XDG_CONFIG_HOME; pin it into this home so the real one is never touched.
+process.env.XDG_CONFIG_HOME = join(home, '.config');
+delete process.env.OPENCODE_CONFIG_DIR;
 // A local stand-in for the API, counting the tunables fetch that only the
 // start housekeeping makes.
 let configFetches = 0;

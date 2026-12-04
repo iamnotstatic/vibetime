@@ -11,6 +11,10 @@ const home = mkdtempSync(join(tmpdir(), 'vibe-repair-cmd-home-'));
 process.env.HOME = home;
 process.env.VIBE_DIR = join(home, '.vibe');
 process.env.CODEX_HOME = join(home, '.codex');
+// The child `vibe status` repairs OpenCode's plugin too, through
+// XDG_CONFIG_HOME; pin it into this home rather than the shell's.
+process.env.XDG_CONFIG_HOME = join(home, '.config');
+delete process.env.OPENCODE_CONFIG_DIR;
 delete process.env.VIBE_SESSION;
 
 const { installClaudeHooks } = await import('../dist/claude-hooks.js');

@@ -36,10 +36,10 @@ const IN_PROGRESS_SUBMIT_INTERVAL_MS = TUNABLES.inProgressSubmitIntervalMs;
 const HOOK_NETWORK_BUDGET_MS = 1200;
 
 type HookEvent = 'session-start' | 'activity' | 'session-end';
-export type HookTool = 'claude' | 'codex' | 'cursor' | 'zcode';
+export type HookTool = 'claude' | 'codex' | 'cursor' | 'zcode' | 'opencode';
 
 export function parseHookTool(value: string): HookTool {
-  if (value === 'codex' || value === 'cursor' || value === 'zcode') return value;
+  if (value === 'codex' || value === 'cursor' || value === 'zcode' || value === 'opencode') return value;
   return 'claude';
 }
 
@@ -159,13 +159,16 @@ export async function handleHook(event: string, raw: string, tool: HookTool = 'c
 }
 
 async function onSessionStart(sessionId: string, cwd: string, tool: HookTool): Promise<void> {
+  // SessionStart can also fire when an existing conversation is resumed, or
+  // after a compact or clear — key off the provider's session id so a session
+  // is only opened once. Housekeeping still runs: a resumed session is exactly
+  // when a pinned Node may have moved since the last one.
+  if (!getSessions().some((s) => s.id === sessionId)) await openSession(sessionId, cwd, tool);
+
+  // Open before housekeeping, exactly as onActivity does: housekeeping can spend
+  // the whole network budget, and a fast first turn that commits meanwhile must
+  // land inside the session instead of before its baseline.
   await startHousekeeping();
-
-  // SessionStart can also fire when an existing conversation is resumed — key
-  // off the provider's session id so a session is only opened once.
-  if (getSessions().some((s) => s.id === sessionId)) return;
-
-  await openSession(sessionId, cwd, tool);
 }
 
 // Desktop-only users never start a wrapped session, so this is their repair
@@ -222,6 +225,9 @@ async function onActivity(sessionId: string, cwd: string, tool: HookTool): Promi
   // three apps send a subagent's events under the parent's id, so a subagent
   // never opens a session of its own.
   if (!session) {
+    // An activity event can be the first one we manage to run — the start
+    // hook's process can lose the race to open the session, and this path
+    // opens it the moment the event arrives.
     if (await openSession(sessionId, cwd, tool)) await startHousekeeping();
     return;
   }

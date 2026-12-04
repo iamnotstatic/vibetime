@@ -12,3 +12,9 @@ const home = mkdtempSync(join(tmpdir(), 'vibe-test-home-'));
 process.env.HOME = home;
 process.env.USERPROFILE = home;
 process.env.CODEX_HOME = join(home, '.codex');
+// OpenCode's config directory comes from XDG_CONFIG_HOME, which a developer's
+// shell usually sets to their real home; without this the install repair writes
+// the plugin into it, and a test that seeds an unreadable config leaves it
+// unreadable.
+process.env.XDG_CONFIG_HOME = join(home, '.config');
+delete process.env.OPENCODE_CONFIG_DIR;

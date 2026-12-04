@@ -5,11 +5,13 @@ import { SETTINGS_PATH as claudePath } from './claude-hooks.js';
 import { defaultHooksPath as codexPath } from './codex-hooks.js';
 import { defaultHooksPath as cursorPath } from './cursor-hooks.js';
 import { defaultConfigPath as zcodePath } from './zcode-hooks.js';
+import { configPath as opencodeConfigPath, opencodeConfigIsReadable } from './opencode-hooks.js';
 
-export type DesktopApp = 'claude code' | 'codex' | 'cursor' | 'zcode';
+export type DesktopApp = 'claude code' | 'codex' | 'cursor' | 'zcode' | 'opencode';
 
 export type HookProblem =
   | { app: DesktopApp; path: string; kind: 'unparseable' }
+  | { app: DesktopApp; path: string; kind: 'unreadable' }
   | { app: DesktopApp; path: string; kind: 'missing'; missing: string };
 
 // Desktop tracking fails where nobody is looking: the editor runs the hook and
@@ -41,6 +43,13 @@ export function desktopHookProblems(): HookProblem[] {
     if (process.platform === 'win32') continue;
     const missing = vibeCommands(parsed).flatMap(pinnedPaths).find((p) => !existsSync(p));
     if (missing) problems.push({ app, path, kind: 'missing', missing });
+  }
+  // OpenCode's config is not a hook file, but one vibetime cannot parse leaves
+  // the plugin unregistered just as silently, and the repair will not overwrite
+  // it. It is read with OpenCode's own rules, so comments are not a problem.
+  const opencodePath = opencodeConfigPath();
+  if (existsSync(opencodePath) && !opencodeConfigIsReadable()) {
+    problems.push({ app: 'opencode', path: opencodePath, kind: 'unreadable' });
   }
   return problems;
 }

@@ -15,6 +15,7 @@ import { installClaudeHooks, removeClaudeHooks } from './claude-hooks.js';
 import { installCodexHooks, removeCodexHooks } from './codex-hooks.js';
 import { installCursorHooks, removeCursorHooks } from './cursor-hooks.js';
 import { installZcodeHooks, removeZcodeHooks } from './zcode-hooks.js';
+import { installOpencodeHooks, removeOpencodeHooks } from './opencode-hooks.js';
 import { handleHook, parseHookTool } from './hook.js';
 import { login, logout, readAuth, needsLogin, offerLogin } from './auth.js';
 import { fetchLeaderboard } from './leaderboard.js';
@@ -54,6 +55,7 @@ async function runInit(): Promise<void> {
   installCodexHooks();
   installCursorHooks();
   installZcodeHooks();
+  installOpencodeHooks();
 
   // Setup is the only moment we have a new user's attention, so this is where
   // the leaderboard gets offered. It asks, and it no-ops when it can't.
@@ -126,6 +128,7 @@ program
     removeCodexHooks();
     removeCursorHooks();
     removeZcodeHooks();
+    removeOpencodeHooks();
   });
 
 const hooksCmd = program
@@ -134,24 +137,26 @@ const hooksCmd = program
 
 hooksCmd
   .command('install')
-  .description('track Claude Code, Codex, Cursor, and ZCode desktop sessions')
+  .description('track Claude Code, Codex, Cursor, ZCode, and OpenCode sessions')
   .action(() => {
     setInstallOptOut({ desktop: false });
     installClaudeHooks();
     installCodexHooks();
     installCursorHooks();
     installZcodeHooks();
+    installOpencodeHooks();
   });
 
 hooksCmd
   .command('uninstall')
-  .description('stop tracking Claude Code, Codex, Cursor, and ZCode desktop sessions')
+  .description('stop tracking Claude Code, Codex, Cursor, ZCode, and OpenCode sessions')
   .action(() => {
     setInstallOptOut({ desktop: true });
     removeClaudeHooks();
     removeCodexHooks();
     removeCursorHooks();
     removeZcodeHooks();
+    removeOpencodeHooks();
   });
 
 program
@@ -328,7 +333,7 @@ program
 program
   .command('__hook', { hidden: true })
   .argument('<event>', 'session-start | activity | session-end')
-  .option('--tool <tool>', 'claude | codex | cursor | zcode', 'claude')
+  .option('--tool <tool>', 'claude | codex | cursor | zcode | opencode', 'claude')
   .option('--respond-json', 'write an empty JSON hook response')
   .helpOption(false)
   .action(async (event: string, opts: { tool: string; respondJson?: boolean }) => {
