@@ -5,10 +5,7 @@ import { stillRuns, type InstallMode } from './hook-command.js';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import chalk from 'chalk';
 import { PURPLE } from './colors.js';
-
-const RED = chalk.hex('#EF4444');
 
 // OpenCode has no hook installer of its own: its extension point is a plugin
 // that runs inside the server. A plugin registered globally is what reaches
@@ -20,18 +17,11 @@ export const OPENCODE_DIR = process.env.OPENCODE_CONFIG_DIR?.trim()
 export const PLUGIN_DIR = join(OPENCODE_DIR, 'plugins', 'vibetime');
 export const PLUGIN_PATH = join(PLUGIN_DIR, 'index.ts');
 
-// OpenCode reads opencode.jsonc as well as opencode.json, and accepts comments
-// and trailing commas in both. Creating opencode.json next to an existing
-// opencode.jsonc would shadow it, so the file it actually uses is chosen once,
-// every time.
-export function configPath(): string {
-  const jsonc = join(OPENCODE_DIR, 'opencode.jsonc');
-  return existsSync(jsonc) ? jsonc : join(OPENCODE_DIR, 'opencode.json');
-}
-
-// Both names exist in the wild, and OpenCode's own writer knows both. A user
-// can move from one to the other, so an entry left in the file we no longer
-// edit would keep loading a plugin we think we removed.
+// The plugin is found by OpenCode itself: it loads every directory under
+// plugins/ in its config directory, so nothing is written to opencode.json.
+// A top-level `plugins` key is unknown to OpenCode v1 before 1.18.16, which
+// validates its config strictly and refuses to start on it. The config files
+// are only read to remove an entry an earlier build of this plugin added.
 function configPaths(): string[] {
   return [join(OPENCODE_DIR, 'opencode.json'), join(OPENCODE_DIR, 'opencode.jsonc')];
 }
@@ -74,23 +64,12 @@ function readConfigAt(path: string): ConfigFile | null {
   }
 }
 
-function readConfigFile(): ConfigFile | null {
-  return readConfigAt(configPath());
-}
-
-// Every config file that exists and can be read, so install and uninstall can
-// clear an entry from the one they did not choose.
+// Every config file that exists and can be read.
 function readableConfigFiles(): ConfigFile[] {
   return configPaths()
     .filter((path) => existsSync(path))
     .map(readConfigAt)
     .filter((file): file is ConfigFile => file !== null);
-}
-
-// Exported for `vibe status`: it has to judge the config with the same parser,
-// or a commented file OpenCode reads fine is reported as broken.
-export function opencodeConfigIsReadable(): boolean {
-  return readConfigFile() !== null;
 }
 
 function shellQuote(p: string): string {
@@ -216,40 +195,20 @@ export default {
 }
 
 export function hasOpencodeHooks(): boolean {
-  if (!existsSync(PLUGIN_PATH)) return false;
-  return readConfigFile()?.config.plugins?.some((entry) => entry === PLUGIN_DIR) ?? false;
+  return existsSync(PLUGIN_PATH);
 }
 
 // Edits only the plugins entry, through jsonc-parser, so comments, key order and
-// every other setting survive a repair. A new file is written whole.
+// every other setting survive.
 function writeConfig(file: ConfigFile, config: OpencodeConfig): void {
-  mkdirSync(OPENCODE_DIR, { recursive: true });
-  if (!file.text.trim()) {
-    writeFileAtomic(file.path, JSON.stringify(config, null, 2) + '\n');
-    return;
-  }
   const edits = modify(file.text, ['plugins'], config.plugins, {
     formattingOptions: { insertSpaces: true, tabSize: 2 },
   });
   writeFileAtomic(file.path, applyEdits(file.text, edits));
 }
 
-// Exported for the tests: the merge has to stay non-destructive, because the
-// plugins array also holds the plugins other tools registered.
-export function mergeOpencodePlugin(config: OpencodeConfig, pluginDir = PLUGIN_DIR): { config: OpencodeConfig; added: boolean } {
-  const plugins = Array.isArray(config.plugins) ? [...config.plugins] : [];
-  if (plugins.includes(pluginDir)) return { config, added: false };
-  // A checkout that moved leaves its old absolute path behind; drop it so the
-  // entry we add is the only one and OpenCode does not load a dead directory.
-  for (let i = plugins.length - 1; i >= 0; i--) {
-    const entry = plugins[i];
-    if (typeof entry !== 'string' || entry === pluginDir) continue;
-    if (entry.endsWith(join('plugins', 'vibetime'))) plugins.splice(i, 1);
-  }
-  plugins.push(pluginDir);
-  return { config: { ...config, plugins }, added: true };
-}
-
+// Exported for the tests: the plugins array also holds the plugins other tools
+// registered, so only our own entry may go.
 export function stripOpencodePlugin(config: OpencodeConfig, pluginDir = PLUGIN_DIR): { config: OpencodeConfig; removed: boolean } {
   if (!Array.isArray(config.plugins)) return { config, removed: false };
   const plugins = config.plugins.filter((entry) => entry !== pluginDir);
@@ -262,12 +221,6 @@ export function installOpencodeHooks(mode: InstallMode = 'install'): void {
   // Never create OpenCode's config directory for someone who does not have
   // OpenCode: the shell wrapper already covers it if they install it later.
   if (!existsSync(OPENCODE_DIR)) return;
-
-  const file = readConfigFile();
-  if (file === null) {
-    say(`\n  ${RED('✗')} vibe: ${configPath()} cannot be edited — fix it and re-run\n`);
-    return;
-  }
 
   mkdirSync(PLUGIN_DIR, { recursive: true });
   const wanted = pluginSource();
@@ -284,11 +237,9 @@ export function installOpencodeHooks(mode: InstallMode = 'install'): void {
   const current = existing === source;
   if (!current) writeFileAtomic(PLUGIN_PATH, source);
 
-  const merged = mergeOpencodePlugin(file.config);
-  if (merged.added) writeConfig(file, merged.config);
-  clearOtherConfigs(file.path);
+  const cleared = clearConfigEntries();
 
-  if (merged.added || !current) {
+  if (cleared || !current) {
     say(`\n  ${PURPLE('◆')} opencode tracking installed in ${PLUGIN_DIR}\n`);
     say(`  restart OpenCode to load it; every session then counts, including`);
     say(`  sessions started by the desktop app or T3 Code.\n`);
@@ -297,14 +248,19 @@ export function installOpencodeHooks(mode: InstallMode = 'install'): void {
   say(`\n  ${PURPLE('◆')} opencode tracking already installed\n`);
 }
 
-// One entry, in the file OpenCode writes to. The other file is cleared rather
-// than left pointing at a plugin this install just moved.
-function clearOtherConfigs(chosen: string): void {
+// An earlier build registered the plugin in opencode.json. OpenCode finds it
+// without that, and an older OpenCode refuses to start on the key, so any
+// entry of ours is removed from both config files. A file that cannot be
+// parsed is left alone.
+function clearConfigEntries(): boolean {
+  let cleared = false;
   for (const file of readableConfigFiles()) {
-    if (file.path === chosen) continue;
     const stripped = stripOpencodePlugin(file.config);
-    if (stripped.removed) writeConfig(file, stripped.config);
+    if (!stripped.removed) continue;
+    writeConfig(file, stripped.config);
+    cleared = true;
   }
+  return cleared;
 }
 
 function pluginPins(source: string): { node: string; cli: string } | null {
@@ -335,25 +291,11 @@ function pluginStillRuns(existing: string, wanted: string): boolean {
 }
 
 export function removeOpencodeHooks(): void {
-  const file = readConfigFile();
-  if (file === null) {
-    // The plugin directory stays too: removing it would leave a plugins entry
-    // pointing at nothing, and a half-removal is worse than none.
-    console.log(`\n  ${RED('✗')} vibe: ${configPath()} cannot be edited — fix it and re-run; the plugin directory was left at ${PLUGIN_DIR}\n`);
-    return;
-  }
-
-  let removed = false;
-  for (const candidate of readableConfigFiles()) {
-    const stripped = stripOpencodePlugin(candidate.config);
-    if (!stripped.removed) continue;
-    writeConfig(candidate, stripped.config);
-    removed = true;
-  }
+  const cleared = clearConfigEntries();
   const hadPlugin = existsSync(PLUGIN_DIR);
   if (hadPlugin) rmSync(PLUGIN_DIR, { recursive: true, force: true });
 
-  if (!removed && !hadPlugin) {
+  if (!cleared && !hadPlugin) {
     console.log(`\n  ${PURPLE('◆')} no opencode tracking found\n`);
     return;
   }
