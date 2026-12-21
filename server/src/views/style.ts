@@ -152,6 +152,8 @@ form.inline { display: inline; margin: 0; }
 .wb-go { margin-left: auto; flex-shrink: 0; }
 .wb + .hero { padding-top: 32px; }
 .head + .wb { margin-top: 0; }
+/* below the profile header or its crew chips, the callout keeps the chips' rhythm */
+.prof + .callout, .chips + .callout { margin-top: 16px; }
 .callout:hover { color: var(--text); border-color: var(--line-strong); }
 .callout > .i:first-child { color: var(--accent); }
 .callout .go { margin-left: auto; color: var(--text-3); }
