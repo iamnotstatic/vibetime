@@ -157,3 +157,12 @@ test('strip keeps foreign entries and tolerates a V1-style config', () => {
   assert.equal(stripped.removed, true);
   assert.equal(stripOpencodePlugin({}, PLUGIN_DIR).removed, false);
 });
+
+test('our entry is the only one: the plugins key goes too, since an old OpenCode rejects even an empty one', () => {
+  reset({ 'opencode.json': JSON.stringify({ theme: 'x', plugins: [PLUGIN_DIR] }, null, 2) + '\n' });
+
+  installOpencodeHooks();
+
+  assert.deepEqual(JSON.parse(readFileSync(jsonPath, 'utf-8')), { theme: 'x' });
+  assert.equal(stripOpencodePlugin({ plugins: [PLUGIN_DIR] }, PLUGIN_DIR).config.plugins, undefined);
+});

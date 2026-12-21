@@ -54,7 +54,6 @@ function parseConfig(text: string): OpencodeConfig | null {
 }
 
 function readConfigAt(path: string): ConfigFile | null {
-  if (!existsSync(path)) return { path, text: '', config: {} };
   try {
     const text = readFileSync(path, 'utf-8');
     const config = parseConfig(text);
@@ -201,10 +200,15 @@ export function hasOpencodeHooks(): boolean {
 // Edits only the plugins entry, through jsonc-parser, so comments, key order and
 // every other setting survive.
 function writeConfig(file: ConfigFile, config: OpencodeConfig): void {
-  const edits = modify(file.text, ['plugins'], config.plugins, {
-    formattingOptions: { insertSpaces: true, tabSize: 2 },
-  });
-  writeFileAtomic(file.path, applyEdits(file.text, edits));
+  const formattingOptions = { insertSpaces: true, tabSize: 2 };
+  let next = applyEdits(file.text, modify(file.text, ['plugins'], config.plugins, { formattingOptions }));
+  // Removing the last property of an object that ends in a trailing comma
+  // leaves a stray comma behind. A config OpenCode cannot read is worse than
+  // an empty plugins array, so fall back to the array.
+  if (config.plugins === undefined && parseConfig(next) === null) {
+    next = applyEdits(file.text, modify(file.text, ['plugins'], [], { formattingOptions }));
+  }
+  writeFileAtomic(file.path, next);
 }
 
 // Exported for the tests: the plugins array also holds the plugins other tools
@@ -213,7 +217,10 @@ export function stripOpencodePlugin(config: OpencodeConfig, pluginDir = PLUGIN_D
   if (!Array.isArray(config.plugins)) return { config, removed: false };
   const plugins = config.plugins.filter((entry) => entry !== pluginDir);
   if (plugins.length === config.plugins.length) return { config, removed: false };
-  return { config: { ...config, plugins }, removed: true };
+  // An empty array is still an unknown key to an old OpenCode, which would
+  // refuse to start on it, so the key goes when ours was the only entry.
+  const { plugins: _gone, ...rest } = config;
+  return { config: plugins.length > 0 ? { ...config, plugins } : rest, removed: true };
 }
 
 export function installOpencodeHooks(mode: InstallMode = 'install'): void {
