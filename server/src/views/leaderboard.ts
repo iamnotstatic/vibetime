@@ -2,7 +2,8 @@ import type { HeatmapDay, LeaderboardData, LeaderboardEntry } from '../routes/le
 import { avatar, command, escapeHtml, formatCount, renderPage, type NavContext } from './layout.js';
 import { icon } from './style.js';
 import { dayKey } from '../window.js';
-import { WRAP_PROMO, wrapPromoActive } from '../year.js';
+import { wrapPromoActive } from '../year.js';
+import { wrapBanner } from './wrap-banner.js';
 
 type Window = 'week' | 'month' | 'all';
 
@@ -118,7 +119,7 @@ export function renderLeaderboard(data: LeaderboardData, window: Window, updated
     <nav class="tabs" aria-label="window">${tab('this week', 'week', window)}${tab('this month', 'month', window)}${tab('all time', 'all', window)}</nav>
   </header>
   ${wrapPromoActive(dayKey(new Date()))
-    ? `<a class="callout" href="/${WRAP_PROMO.year}/me">${icon('chart')}<span>your ${WRAP_PROMO.year} on vibetime is ready: see your year</span>${icon('arrow-right', 'go')}</a>`
+    ? wrapBanner(nav)
     : `<a class="callout" href="/crews">${icon('users')}<span>crews: start one with your people and compete as a group</span>${icon('arrow-right', 'go')}</a>`}
   ${entries.length ? podium(entries.slice(0, 3), window, viewer) : ''}
   ${entries.length > 0 && entries.length <= 3 ? '' : `<table class="board">
