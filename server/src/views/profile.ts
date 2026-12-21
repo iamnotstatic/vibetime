@@ -4,6 +4,7 @@ import { LEGEND, heatLevel, liveDot, relativeTime } from './leaderboard.js';
 import { icon } from './style.js';
 import type { Membership } from '../crews.js';
 import { dayKey } from '../window.js';
+import { WRAP_PROMO, wrapPromoActive } from '../year.js';
 
 function statBlock(label: string, ships: number, days: number): string {
   const dayNoun = days === 1 ? 'day' : 'days';
@@ -110,6 +111,7 @@ export function renderProfile(data: ProfileData, updatedAt: Date, nav: NavContex
     </div>
   </header>
   ${crewChips}
+  ${data.all.ships > 0 && wrapPromoActive(dayKey(updatedAt)) ? `<a class="callout" href="/@${handle}/${WRAP_PROMO.year}">${icon('chart')}<span>@${handle}'s ${WRAP_PROMO.year} on vibetime</span>${icon('arrow-right', 'go')}</a>` : ''}
   <div class="stats">
     ${statBlock('this week', data.week.ships, data.week.days)}
     ${statBlock('this month', data.month.ships, data.month.days)}

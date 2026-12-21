@@ -16,6 +16,11 @@ database_name = "vibetime"
 database_id = "afa9ff5f-da16-4b47-9371-81834a60c662"
 migrations_dir = "migrations"
 
+# Workers Logs: the console lines are how the year card's shares are counted,
+# with no script on the page.
+[observability]
+enabled = true
+
 # Secrets (set via `wrangler secret put <NAME>`):
 #   GITHUB_CLIENT_ID — public OAuth client id, used to validate access tokens belong to our app
 #   JWT_SECRET       — 32-byte hex secret used to sign vibetime JWTs
