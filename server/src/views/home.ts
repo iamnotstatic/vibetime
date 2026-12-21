@@ -4,6 +4,7 @@ import type { StatsData } from '../routes/stats.js';
 import { monogram } from './crews.js';
 import { avatar, command, escapeHtml, formatCount, renderPage, type NavContext } from './layout.js';
 import { gem, icon } from './style.js';
+import { wrapBanner } from './wrap-banner.js';
 
 // A phone cannot install a CLI, so on phones the hero leads with the
 // leaderboard and the install waits for a laptop.
@@ -36,7 +37,7 @@ export function renderHome(stats: StatsData, week: LeaderboardEntry[], crews: Bo
       title: 'vibetime',
       description: 'track what you actually ship with AI. vibetime reads git, never your code, and ranks developers by what they ship.',
     },
-    body: `<section class="hero">
+    body: `${wrapBanner(nav)}<section class="hero">
     <div>
       <h1 class="display">track what you vibe.</h1>
       <p class="lead">every session you ship with AI, counted from git. vibetime wraps claude, codex, gemini, aster and opencode, and hooks into the Claude Code, Codex, Cursor and ZCode apps. it never reads your code.</p>

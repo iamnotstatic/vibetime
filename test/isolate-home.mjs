@@ -8,6 +8,10 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// A launcher or wrapper that exports CLAUDE_CONFIG_DIR would otherwise point
+// every hook test's install repair at the developer's real proxy settings.
+delete process.env.CLAUDE_CONFIG_DIR;
+
 const home = mkdtempSync(join(tmpdir(), 'vibe-test-home-'));
 process.env.HOME = home;
 process.env.USERPROFILE = home;

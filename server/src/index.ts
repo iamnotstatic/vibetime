@@ -6,6 +6,8 @@ import { statsJson, statsHtml } from './routes/stats.js';
 import { homeHtml } from './routes/home.js';
 import { parseBadgeHandle, parseCardHandle, parseProfileHandle, profileBadge, profileCard, profileHtml } from './routes/profile.js';
 import { clientConfig } from './routes/config.js';
+import { myYear, parseYearPath, yearCard, yearHtml } from './routes/year.js';
+import { WRAP_PROMO } from './year.js';
 import { githubCallback, githubStart, setTheme, signOut } from './routes/web-auth.js';
 import {
   createCrewPost, crewConfirmHtml, crewHtml, crewJoinPost, crewLeavePost, crewSettingsPost, crewsHtml,
@@ -53,6 +55,10 @@ export default {
       if (cardHandle) {
         return await profileCard(request, env, cardHandle);
       }
+      const yearPath = request.method === 'GET' ? parseYearPath(url.pathname) : null;
+      if (yearPath) {
+        return await (yearPath.card ? yearCard(request, env, yearPath) : yearHtml(request, env, yearPath));
+      }
       const crewPath = parseCrewPath(url.pathname);
       if (crewPath) {
         const { slug, rest } = crewPath;
@@ -85,6 +91,8 @@ export default {
           return await signOut(request, env);
         case 'POST /theme':
           return await setTheme(request);
+        case `GET /${WRAP_PROMO.year}/me`:
+          return await myYear(request, env, WRAP_PROMO.year);
         case 'GET /crews':
           return await crewsHtml(request, env);
         case 'GET /crews/new':

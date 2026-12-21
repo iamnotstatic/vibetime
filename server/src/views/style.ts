@@ -141,6 +141,19 @@ form.inline { display: inline; margin: 0; }
 .back { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin-top: 16px; color: var(--text-2); font-size: 13px; text-decoration: none; }
 .back:hover { color: var(--text); }
 .callout { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface-1); color: var(--text-2); font-size: 13px; text-decoration: none; transition: border-color var(--t-fast), color var(--t-fast); }
+.wb { display: flex; align-items: center; gap: 20px; margin: 24px 0 28px; padding: 16px 20px; border: 1px solid var(--accent-line); border-radius: var(--r-3); background: radial-gradient(120% 140% at 0% 0%, var(--accent-wash), var(--surface-1) 70%); color: var(--text); text-decoration: none; transition: border-color var(--t-fast); }
+.wb:hover { border-color: var(--accent); }
+.wb-art { display: grid; grid-template-columns: repeat(10, 8px); gap: 3px; flex-shrink: 0; }
+.wb-art i { width: 8px; height: 8px; border-radius: 2px; background: var(--heat-0); }
+.wb-art .h1 { background: var(--heat-1); } .wb-art .h2 { background: var(--heat-2); } .wb-art .h3 { background: var(--heat-3); } .wb-art .h4 { background: var(--heat-4); }
+.wb-t { display: grid; gap: 2px; min-width: 0; }
+.wb-t b { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.wb-t span { color: var(--text-2); font-size: 13px; line-height: 20px; }
+.wb-go { margin-left: auto; flex-shrink: 0; }
+.wb + .hero { padding-top: 32px; }
+.head + .wb { margin-top: 0; }
+/* below the profile header or its crew chips, the callout keeps the chips' rhythm */
+.prof + .callout, .chips + .callout { margin-top: 16px; }
 .callout:hover { color: var(--text); border-color: var(--line-strong); }
 .callout > .i:first-child { color: var(--accent); }
 .callout .go { margin-left: auto; color: var(--text-3); }
@@ -216,6 +229,12 @@ tr.you td, tbody tr.you:hover td { background: var(--accent-wash); border-top: 1
 .stat .v { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.04em; }
 .stat .l { margin-top: 2px; color: var(--text-2); font-size: 13px; }
 .stat .s { margin-top: 2px; color: var(--text-3); font-size: 12px; line-height: 16px; }
+.y-kicker { margin: 24px 0 0; color: var(--accent); font-size: 13px; }
+.y-h1 { margin: 6px 0 0; font-size: 28px; line-height: 36px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.y-card { display: block; width: 100%; height: auto; margin: 20px 0 12px; border: 1px solid var(--line); border-radius: var(--r-3); }
+.y-share { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; }
+.y-share .btn .i { margin-right: 6px; }
+.y-lede { margin: 0 0 16px; color: var(--text-2); line-height: 1.6; }
 .panel { min-width: 0; margin: 24px 0 0; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-3); }
 .panel-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .panel-h h2 { font-size: 14px; line-height: 22px; }
@@ -361,6 +380,10 @@ tr.you td, tbody tr.you:hover td { background: var(--accent-wash); border-top: 1
 .trio .i { color: var(--accent); }
 
 @media (max-width: 640px) {
+  .wb { flex-wrap: wrap; gap: 14px; padding: 16px; margin: 20px 0 8px; }
+  .wb + .hero { padding-top: 20px; }
+  .wb-art { display: none; }
+  .wb-go { margin-left: 0; width: 100%; justify-content: center; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 24px; }
   .display { font-size: 34px; line-height: 40px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

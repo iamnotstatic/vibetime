@@ -1,6 +1,9 @@
 import type { HeatmapDay, LeaderboardData, LeaderboardEntry } from '../routes/leaderboard.js';
 import { avatar, command, escapeHtml, formatCount, renderPage, type NavContext } from './layout.js';
 import { icon } from './style.js';
+import { dayKey } from '../window.js';
+import { wrapPromoActive } from '../year.js';
+import { wrapBanner } from './wrap-banner.js';
 
 type Window = 'week' | 'month' | 'all';
 
@@ -115,7 +118,9 @@ export function renderLeaderboard(data: LeaderboardData, window: Window, updated
     <div><h1>leaderboard</h1>${scaleLine}<p class="sub">a ship is a commit with more than 50 lines or more than 3 files. <a href="#ship">how ships count</a></p></div>
     <nav class="tabs" aria-label="window">${tab('this week', 'week', window)}${tab('this month', 'month', window)}${tab('all time', 'all', window)}</nav>
   </header>
-  <a class="callout" href="/crews">${icon('users')}<span>crews: start one with your people and compete as a group</span>${icon('arrow-right', 'go')}</a>
+  ${wrapPromoActive(dayKey(new Date()))
+    ? wrapBanner(nav)
+    : `<a class="callout" href="/crews">${icon('users')}<span>crews: start one with your people and compete as a group</span>${icon('arrow-right', 'go')}</a>`}
   ${entries.length ? podium(entries.slice(0, 3), window, viewer) : ''}
   ${entries.length > 0 && entries.length <= 3 ? '' : `<table class="board">
     <thead>

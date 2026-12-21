@@ -19,6 +19,7 @@ const {
   hasOpencodeHooks,
   PLUGIN_DIR,
   PLUGIN_PATH,
+  opencodeDir,
 } = await import('../dist/opencode-hooks.js');
 
 // Each test owns the config directory; the module froze the path at import,
@@ -108,4 +109,13 @@ test('a machine without OpenCode is left alone', () => {
 
   assert.equal(existsSync(configDir), false, 'no config directory created');
   assert.equal(existsSync(PLUGIN_PATH), false);
+});
+
+test('OPENCODE_CONFIG_DIR expands ~ and ignores a relative value', () => {
+  const home = process.env.HOME;
+  assert.equal(opencodeDir('~/oc', undefined), join(home, 'oc'));
+  assert.equal(opencodeDir('/abs/oc', '/xdg'), '/abs/oc');
+  assert.equal(opencodeDir('relative/oc', '/xdg'), join('/xdg', 'opencode'));
+  assert.equal(opencodeDir('  ', '/xdg'), join('/xdg', 'opencode'));
+  assert.equal(opencodeDir(undefined, undefined), join(home, '.config', 'opencode'));
 });

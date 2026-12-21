@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { writeFileAtomic } from './write-file.js';
 import { stillRuns, type InstallMode } from './hook-command.js';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { PURPLE } from './colors.js';
@@ -10,9 +10,18 @@ import { PURPLE } from './colors.js';
 // that runs inside the server. A plugin registered globally is what reaches
 // the sessions the shell wrapper cannot — OpenCode started by the desktop app,
 // by T3 Code, or by a script, none of which go through the wrapped command.
-export const OPENCODE_DIR = process.env.OPENCODE_CONFIG_DIR?.trim()
-  ? resolve(process.env.OPENCODE_CONFIG_DIR)
-  : join(process.env.XDG_CONFIG_HOME?.trim() || join(homedir(), '.config'), 'opencode');
+// OPENCODE_CONFIG_DIR may arrive without a shell to expand it, so a leading ~ is
+// expanded here. A relative value is ignored: the repair runs on hook events from
+// the project directory, and it would resolve against whichever repo that is.
+export function opencodeDir(configDir: string | undefined, xdgConfigHome: string | undefined): string {
+  const value = configDir?.trim();
+  if (value) {
+    const expanded = value.replace(/^~(?=$|[\\/])/, homedir());
+    if (isAbsolute(expanded)) return resolve(expanded);
+  }
+  return join(xdgConfigHome?.trim() || join(homedir(), '.config'), 'opencode');
+}
+export const OPENCODE_DIR = opencodeDir(process.env.OPENCODE_CONFIG_DIR, process.env.XDG_CONFIG_HOME);
 export const PLUGIN_DIR = join(OPENCODE_DIR, 'plugins', 'vibetime');
 export const PLUGIN_PATH = join(PLUGIN_DIR, 'index.ts');
 
