@@ -19,25 +19,28 @@ export function ogImageResponse(): Response {
 
 // A link preview is shown on other sites, so like the badge it cannot read the
 // page's tokens: these are the dark theme's values, written out.
-const C = {
+export const C = {
   bg: '#0B0A0F', wash: '#1A1430', line: '#24212E', text: '#EEECF4', text3: '#8C87A0', accent: '#A78BFA',
   avatar: '#262330', heat: ['#1D1B26', '#3A2C66', '#5B45B3', '#8B6CF0', '#C4B5FD'],
   gem: ['#C4B5FD', '#A78BFA', '#7C3AED', '#5B21B6'],
 };
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const dayLabel = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
 // Geist Mono advances every character by 0.6em, so widths are exact.
-const ADVANCE = 0.6;
-function fitSize(text: string, width: number, max: number, min: number): number {
+export const ADVANCE = 0.6;
+export function fitSize(text: string, width: number, max: number, min: number): number {
   return Math.max(min, Math.min(max, Math.floor(width / (text.length * ADVANCE))));
 }
-function clip(text: string, width: number, size: number): string {
+export function clip(text: string, width: number, size: number): string {
   const fits = Math.floor(width / (size * ADVANCE));
   return text.length <= fits ? text : `${text.slice(0, Math.max(1, fits - 1))}…`;
 }
 // The font has no emoji, and a missing glyph renders as an empty box.
-const withoutEmoji = (text: string) => text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️]/gu, '').replace(/\s+/g, ' ').trim();
+export const withoutEmoji = (text: string) => text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}‍️]/gu, '').replace(/\s+/g, ' ').trim();
+
+export const cardGem = (): string =>
+  `<g transform="translate(64 57) scale(0.46875)">${GEM_PATHS.replace(/class="f(\d)"/g, (_, n) => `fill="${C.gem[Number(n) - 1]}"`)}</g>`;
 
 export interface ProfileCard {
   data: ProfileData;
@@ -91,7 +94,7 @@ export function renderProfileCard({ data, avatar, topCrew, origin }: ProfileCard
   <clipPath id="face"><circle cx="108" cy="215" r="44"/></clipPath>
 </defs>
 <rect width="1200" height="630" fill="url(#glow)"/>
-<g transform="translate(64 57) scale(0.46875)">${GEM_PATHS.replace(/class="f(\d)"/g, (_, n) => `fill="${C.gem[Number(n) - 1]}"`)}</g>
+${cardGem()}
 ${t(106, 79, 22, C.text, 'vibetime', ' font-weight="600"')}
 ${t(1136, 79, 20, C.text3, range, ' text-anchor="end"')}
 <circle cx="108" cy="215" r="44" fill="${C.avatar}"/>

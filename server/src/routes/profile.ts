@@ -181,7 +181,7 @@ export async function profileBadge(request: Request, env: Env, handle: string): 
   });
 }
 
-const PAGE_HEADERS = {
+export const PAGE_HEADERS = {
   'content-security-policy': PAGE_CSP,
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-content-type-options': 'nosniff',
@@ -214,7 +214,7 @@ export async function profileHtml(request: Request, env: Env, handle: string): P
 // card is kept at the edge and only a cold cache reads the database.
 const CARD_TTL_SECONDS = 6 * 3600;
 
-async function avatarDataUri(url: string | null): Promise<string | null> {
+export async function avatarDataUri(url: string | null): Promise<string | null> {
   if (!url) return null;
   try {
     const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}s=176`, { signal: AbortSignal.timeout(3000) });
