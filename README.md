@@ -175,7 +175,7 @@ vibe uninstall
 npm uninstall -g vibetime-cli
 ```
 
-`vibe uninstall` removes everything `vibe init` set up: the shell hooks in your rc file and Vibetime's desktop hooks in `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, and `~/.zcode/cli/config.json`, preserving hooks it didn't create. If you installed with `CLAUDE_CONFIG_DIR` set, uninstall with the same value — otherwise the copy of the hooks in that directory is left behind, pointing at a CLI you have just removed. To stop desktop tracking alone, run `vibe hooks uninstall`. Your session data in `~/.vibe/` is preserved — delete it manually if you want a clean removal.
+`vibe uninstall` removes everything `vibe init` set up: the shell hooks in your rc file and Vibetime's desktop hooks in `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, and `~/.zcode/cli/config.json`, preserving hooks it didn't create. If you installed with `CLAUDE_CONFIG_DIR` set, uninstall with the same value. Otherwise the copy of the hooks in that directory is left behind, pointing at a CLI you have just removed. To stop desktop tracking alone, run `vibe hooks uninstall`. Your session data in `~/.vibe/` is preserved — delete it manually if you want a clean removal.
 
 ## Privacy
 

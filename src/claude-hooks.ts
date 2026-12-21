@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { writeFileAtomic } from './write-file.js';
 import { isVibeCommand, stillRuns, type InstallMode } from './hook-command.js';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import chalk from 'chalk';
@@ -13,9 +13,18 @@ const RED = chalk.hex('#EF4444');
 // it (the T3 Code proxy and other wrappers do), so hooks written only under
 // ~/.claude never run for those sessions: Vibetime sees no start, no end, and
 // nothing to submit. Follow the same variable Claude follows.
-export const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR?.trim()
-  ? resolve(process.env.CLAUDE_CONFIG_DIR)
-  : join(homedir(), '.claude');
+//
+// A launcher or Claude's own settings can pass the value without a shell to
+// expand it, so a leading ~ is expanded here. Anything still relative is
+// ignored: the repair runs on hook events from the project directory, and a
+// relative path would write a settings file into the user's repo.
+function claudeDir(raw: string | undefined): string {
+  const value = raw?.trim();
+  if (!value) return join(homedir(), '.claude');
+  const expanded = value.replace(/^~(?=$|[\\/])/, homedir());
+  return isAbsolute(expanded) ? expanded : join(homedir(), '.claude');
+}
+export const CLAUDE_DIR = claudeDir(process.env.CLAUDE_CONFIG_DIR);
 export const SETTINGS_PATH = join(CLAUDE_DIR, 'settings.json');
 
 // Claude Code hook event -> the internal `vibe __hook <event>` we dispatch to.

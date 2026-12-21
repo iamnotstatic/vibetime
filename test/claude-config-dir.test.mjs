@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -26,4 +27,38 @@ test('CLAUDE_CONFIG_DIR decides where Claude hooks are installed', () => {
     assert.equal(ours.length, 1, event);
   }
   assert.equal(existsSync(join(home, '.claude')), false);
+});
+
+// The settings directory is fixed when the module loads, so each value gets a
+// fresh process with its own environment.
+const dist = new URL('../dist/claude-hooks.js', import.meta.url).href;
+function inChild(value, script, cwd) {
+  const childHome = mkdtempSync(join(tmpdir(), 'vibe-claude-config-child-'));
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(dist)}); ${script}`], {
+    cwd: cwd ?? childHome,
+    env: { ...process.env, HOME: childHome, USERPROFILE: childHome, CLAUDE_CONFIG_DIR: value },
+    encoding: 'utf-8',
+  });
+  return { home: childHome, out: out.trim() };
+}
+
+test('a leading ~ in CLAUDE_CONFIG_DIR means the home directory', () => {
+  const r = inChild('~/.claude_proxy', 'console.log(m.CLAUDE_DIR)');
+  assert.equal(r.out, join(r.home, '.claude_proxy'));
+  const bare = inChild('~', 'console.log(m.CLAUDE_DIR)');
+  assert.equal(bare.out, bare.home);
+});
+
+test('a relative CLAUDE_CONFIG_DIR is ignored rather than resolved against the current directory', () => {
+  for (const value of ['claude-proxy', '$HOME/.claude_proxy', '~user/.claude']) {
+    const r = inChild(value, 'console.log(m.CLAUDE_DIR)');
+    assert.equal(r.out, join(r.home, '.claude'), value);
+  }
+});
+
+test('installing from a project with an unexpanded ~ writes nothing into the project', () => {
+  const project = mkdtempSync(join(tmpdir(), 'vibe-claude-config-project-'));
+  const r = inChild('~/.claude_proxy', 'm.installClaudeHooks()', project);
+  assert.deepEqual(readdirSync(project), []);
+  assert.equal(existsSync(join(r.home, '.claude_proxy', 'settings.json')), true);
 });
