@@ -6,6 +6,7 @@ import { scoreSession, clampBaseline, earnsEvents, type Stats } from '../score.j
 import { commitKeyFor, COMMIT_KEY_VERSION } from '../commit-key.js';
 import { forgetCrewBoards } from '../crews.js';
 import { forgetBoards } from './leaderboard.js';
+import { parseCommitFacts, sendsFacts, type CommitFact } from '../facts.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_TIERS = new Set(['shipped', 'progressed', 'tinkering', 'exploring', 'idle', 'interrupted']);
@@ -15,18 +16,6 @@ const MIN_DURATION_S = 60;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_SHIP_EVENTS = 62;
 const DAY_SLACK_MS = 24 * 60 * 60 * 1000;
-const MAX_COMMIT_FACTS = 500;
-const HEX32_RE = /^[0-9a-f]{32}$/;
-
-interface CommitFact {
-  id: string;
-  authorId: string;
-  treeId: string;
-  committedAt: number;
-  linesAdded: number;
-  linesRemoved: number;
-  files: number;
-}
 
 interface IncomingSession {
   id: string;
@@ -44,6 +33,8 @@ interface IncomingSession {
   branchHash: string | null;
   cliVersion: string | null;
   commitFacts: CommitFact[] | null;
+  // Why commitFacts is null, for the log.
+  factsWhy: string | null;
 }
 
 // The version string is attacker-controlled in the same way every header is,
@@ -83,27 +74,8 @@ function parseSession(raw: unknown): IncomingSession | string {
   const branchHash = typeof s.branchHash === 'string' && /^[0-9a-f]{8,64}$/.test(s.branchHash)
     ? s.branchHash
     : null;
-  return { ...(s as unknown as IncomingSession), branchHash, cliVersion: null, commitFacts: parseCommitFacts(s) };
-}
-
-const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
-
-// All or nothing, and never a 400: a malformed list is dropped and the session
-// is scored on its totals, exactly as if the client had sent none.
-function parseCommitFacts(s: Record<string, unknown>): CommitFact[] | null {
-  if (s.commitKeyVersion !== COMMIT_KEY_VERSION || !Array.isArray(s.commitFacts)) return null;
-  if (s.commitFacts.length === 0 || s.commitFacts.length > MAX_COMMIT_FACTS) return null;
-  const facts: CommitFact[] = [];
-  for (const raw of s.commitFacts) {
-    if (typeof raw !== 'object' || raw === null) return null;
-    const f = raw as Record<string, unknown>;
-    if (typeof f.id !== 'string' || !HEX32_RE.test(f.id)) return null;
-    if (typeof f.authorId !== 'string' || !HEX32_RE.test(f.authorId)) return null;
-    if (typeof f.treeId !== 'string' || !HEX32_RE.test(f.treeId)) return null;
-    if (!count(f.committedAt) || !count(f.linesAdded) || !count(f.linesRemoved) || !count(f.files)) return null;
-    facts.push({ id: f.id, authorId: f.authorId, treeId: f.treeId, committedAt: f.committedAt, linesAdded: f.linesAdded, linesRemoved: f.linesRemoved, files: f.files });
-  }
-  return facts;
+  const { facts, why } = parseCommitFacts(s, COMMIT_KEY_VERSION);
+  return { ...(s as unknown as IncomingSession), branchHash, cliVersion: null, commitFacts: facts, factsWhy: why };
 }
 
 interface Ledger {
@@ -280,6 +252,12 @@ export async function submitSession(request: Request, env: Env): Promise<Respons
   if (!user) return error(401, 'user not found');
 
   if (!(await checkAndRecord(env, auth.sub))) return error(429, 'rate limit exceeded');
+
+  // Scored on its totals, a session can be paid twice for one piece of work,
+  // so a CLI that should be sending facts and is not needs to be visible.
+  if (!parsed.commitFacts && parsed.commits > 0 && (parsed.factsWhy !== 'none sent' || sendsFacts(cliVersion))) {
+    console.log(JSON.stringify({ event: 'commit_facts_unused', why: parsed.factsWhy, cli: cliVersion, uid: auth.sub, session: parsed.id.slice(0, 8), commits: parsed.commits }));
+  }
 
   // Commits another session already owns come out of this one's totals before
   // anything is scored, so a commit counts once however many sessions and
