@@ -10,6 +10,10 @@ const home = mkdtempSync(join(tmpdir(), 'vibe-repair-home-'));
 process.env.HOME = home;
 process.env.VIBE_DIR = join(home, '.vibe');
 process.env.CODEX_HOME = join(home, '.codex');
+// The repair opens OpenCode's config directory through XDG_CONFIG_HOME, so it
+// has to point into this home rather than the shell's real one.
+process.env.XDG_CONFIG_HOME = join(home, '.config');
+delete process.env.OPENCODE_CONFIG_DIR;
 delete process.env.VIBE_SESSION;
 
 const { reconcileInstall } = await import('../dist/reconcile.js');

@@ -4,6 +4,7 @@ import { installClaudeHooks, hasClaudeHooks } from './claude-hooks.js';
 import { installCodexHooks, hasCodexHooks } from './codex-hooks.js';
 import { installCursorHooks, hasCursorHooks } from './cursor-hooks.js';
 import { installZcodeHooks, hasZcodeHooks } from './zcode-hooks.js';
+import { installOpencodeHooks, hasOpencodeHooks } from './opencode-hooks.js';
 
 // Repair the install on paths that always run.
 //
@@ -21,7 +22,7 @@ export function reconcileInstall(): void {
   let config;
   try {
     config = readConfig();
-    const installed = hasShellHooks() || hasClaudeHooks() || hasCodexHooks() || hasCursorHooks() || hasZcodeHooks();
+    const installed = hasShellHooks() || hasClaudeHooks() || hasCodexHooks() || hasCursorHooks() || hasZcodeHooks() || hasOpencodeHooks();
     if (!installed) return;
   } catch {
     return;
@@ -37,6 +38,7 @@ export function reconcileInstall(): void {
     attempt(() => installCodexHooks(undefined, 'repair'));
     attempt(() => installCursorHooks(undefined, 'repair'));
     attempt(() => installZcodeHooks(undefined, 'repair'));
+    attempt(() => installOpencodeHooks('repair'));
   }
 }
 
@@ -44,7 +46,7 @@ export function reconcileInstall(): void {
 // setting up and showing today.
 export function isInstalled(): boolean {
   try {
-    return hasShellHooks() || hasClaudeHooks() || hasCodexHooks() || hasCursorHooks() || hasZcodeHooks();
+    return hasShellHooks() || hasClaudeHooks() || hasCodexHooks() || hasCursorHooks() || hasZcodeHooks() || hasOpencodeHooks();
   } catch {
     return false;
   }

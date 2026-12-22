@@ -6,7 +6,7 @@ import { defaultHooksPath as codexPath } from './codex-hooks.js';
 import { defaultHooksPath as cursorPath } from './cursor-hooks.js';
 import { defaultConfigPath as zcodePath } from './zcode-hooks.js';
 
-export type DesktopApp = 'claude code' | 'codex' | 'cursor' | 'zcode';
+export type DesktopApp = 'claude code' | 'codex' | 'cursor' | 'zcode' | 'opencode';
 
 export type HookProblem =
   | { app: DesktopApp; path: string; kind: 'unparseable' }
