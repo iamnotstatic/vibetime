@@ -132,7 +132,7 @@ function clearStaleBreakDir(): void {
   } catch {}
 }
 
-function processExists(pid: number): boolean {
+export function processExists(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
@@ -347,21 +347,26 @@ export async function deleteSession(id: string): Promise<void> {
 // an idle desktop session alive.
 const HEARTBEAT_MS = Math.max(3 * TUNABLES.pollIntervalMs, 2 * 60_000);
 
+// Open, but idle long enough to finalize. An idle terminal is still open:
+// reaping it only has its wrapper revive it on the next poll, and each round
+// trip resubmits it.
+export function isStale(s: Session, now = Date.now()): boolean {
+  if (s.exitCode !== -1) return false;
+  const lastMs = new Date(s.lastActivityAt || s.startedAt).getTime();
+  return now - lastMs > INACTIVITY_TIMEOUT_MS && now - Date.parse(s.endedAt) > HEARTBEAT_MS;
+}
+
 // Returns how many sessions it finalized, so a caller can send them on.
-export async function reapOrphanedSessions(): Promise<number> {
+// `only` limits it to sessions the caller has already dealt with.
+export async function reapOrphanedSessions(only?: ReadonlySet<string>): Promise<number> {
   return withLock(() => {
     const data = readDb();
     const now = Date.now();
     let reaped = 0;
 
     for (const s of data.sessions) {
-      if (s.exitCode !== -1) continue;
-
+      if ((only && !only.has(s.id)) || !isStale(s, now)) continue;
       const lastMs = new Date(s.lastActivityAt || s.startedAt).getTime();
-      if (now - lastMs <= INACTIVITY_TIMEOUT_MS) continue;
-      // An idle terminal is still open: reaping it only has its wrapper revive
-      // it on the next poll, and each round trip resubmits it.
-      if (now - Date.parse(s.endedAt) <= HEARTBEAT_MS) continue;
 
       // durationSeconds is accumulated live with idle gaps excluded (hook
       // events and the wrapper poller both do this), so extend it by the same
