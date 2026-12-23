@@ -171,6 +171,9 @@ async function onSessionStart(sessionId: string, cwd: string, tool: HookTool): P
   await startHousekeeping();
 }
 
+// Editors kill a hook after about ten seconds, and submitting needs some of it.
+const HOOK_READ_BUDGET_MS = 4_000;
+
 // Desktop-only users never start a wrapped session, so this is their repair
 // path, and their only chance to pick up server-tuned timings. Once per session
 // opened, never per activity event: those fire on every tool call.
@@ -180,7 +183,10 @@ async function startHousekeeping(): Promise<void> {
   // A desktop session left open is only ever finalized here, by the reaper, and
   // it would otherwise wait for some other session's clean end to be sent.
   // Only when something settled, so a quiet start spends no time on the network.
-  if (await refreshAndReap()) await flushPendingSubmissions(HOOK_NETWORK_BUDGET_MS).catch(() => {});
+  // Flush as soon as the idle ones close: reading the live ones can outlast
+  // the hook's timeout.
+  const flush = () => flushPendingSubmissions(HOOK_NETWORK_BUDGET_MS).catch(() => {});
+  if (await refreshAndReap({ budgetMs: HOOK_READ_BUDGET_MS, onClosed: flush })) await flush();
 }
 
 async function openSession(sessionId: string, cwd: string, tool: HookTool): Promise<boolean> {
