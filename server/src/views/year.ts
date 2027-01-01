@@ -1,3 +1,4 @@
+import { reportLive } from '../report.js';
 import { gridStart, summarize, yearGrid, type ShipDay, type YearSummary } from '../year.js';
 import { command, escapeHtml, formatCount, renderBack, renderPage, type BackLink, type NavContext } from './layout.js';
 import { heatLevel } from './leaderboard.js';
@@ -119,6 +120,11 @@ export function renderYearPage(year: number, data: YearData, nav: NavContext, ba
   </div>`;
   }
 
+  const report = reportLive(year, today);
+  const reportLink = report
+    ? `<a class="rp-link" href="/${year}">the ${year} report: what ${formatCount(report.devs)} developers shipping with AI did this year${icon('arrow-right')}</a>`
+    : '';
+
   return renderPage({
     title: `@${data.handle}'s ${year} · vibetime`,
     place: null,
@@ -128,6 +134,7 @@ export function renderYearPage(year: number, data: YearData, nav: NavContext, ba
   <p class="y-kicker">${year} on vibetime</p>
   <h1 class="y-h1">@${handle}'s year shipping with AI</h1>
   ${main}
+  ${reportLink}
   ${track}`,
   });
 }
