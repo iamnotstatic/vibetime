@@ -20,8 +20,6 @@ export interface YearReport {
   multiTool: { devs: number; two: number; three: number };
   // Null when it did not hold without the top shippers.
   weekendPct: number | null;
-  // max null means "or more".
-  bands: { min: number; max: number | null; devs: number }[];
   mostDays: { handle: string; days: number };
   // Shipped on at least half the days since their first ship, of everyone
   // with 30+ days since it. Null when it did not hold without the top shippers.

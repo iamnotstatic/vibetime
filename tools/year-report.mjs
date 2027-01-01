@@ -83,9 +83,6 @@ const [still] = earlier.length
   : [{ n: 0 }];
 const lateStarters = perPerson.filter((p) => p.first >= `${year}-08-01`).length;
 
-const bands = [[100, null], [50, 99], [20, 49], [5, 19], [1, 4]].map(([min, max]) => ({
-  min, max, devs: perPerson.filter((r) => r.days >= min && (max === null || r.days <= max)).length,
-}));
 
 const report = {
   year,
@@ -100,7 +97,6 @@ const report = {
   unnamedTools: tools.filter((t) => !NOT_AGENTS.includes(t.tool) && !(TOOL_NAMES[t.tool] && t.devs >= MIN_TOOL_DEVS)).length,
   multiTool: { devs: multi.devs, two: multi.two, three: multi.three },
   weekendPct: weekendHolds ? weekendAll : null,
-  bands,
   steady: steadyHolds ? steadyAll : null,
   stillShipping: { before: earlier.length, inDecember: still.n },
   lateStarters,
@@ -114,7 +110,6 @@ console.log('  by month    ' + report.months.map((m) => `${MONTHS[m.month]} ${m.
 console.log('  tools       ' + tools.map((t) => `${t.tool} ${t.devs}${TOOL_NAMES[t.tool] && t.devs >= MIN_TOOL_DEVS ? '' : ' (not named)'}`).join(', '));
 console.log(`  multi-tool  ${multi.two} of ${multi.devs} used 2+, ${multi.three} used 3+`);
 console.log(`  weekend     ${weekendAll}% of ship days, ${weekendRest}% without the top ${TOP_EXCLUDED}${weekendHolds ? '' : ', left out'}`);
-console.log('  days        ' + bands.map((b) => `${b.min}${b.max === null ? '+' : `-${b.max}`}: ${b.devs}`).join(', '));
 console.log(`  most days   ${most.handle} ${most.days}`);
 console.log(`  steady      ${steadyAll.halfPlus} of ${steadyAll.eligible} shipped on half their days, ${steadyRest.halfPlus} of ${steadyRest.eligible} without the top ${TOP_EXCLUDED}${steadyHolds ? '' : ', left out'}`);
 console.log(`  still       ${still.n} of ${earlier.length} who started before december shipped in it; ${lateStarters} started in august or later`);

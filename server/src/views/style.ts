@@ -391,7 +391,6 @@ div.kpis:hover { border-color: var(--line); }
 .rp-cols li { display: grid; grid-template-rows: 164px auto; justify-items: center; gap: 6px; min-width: 0; }
 .rp-stack { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; width: 100%; }
 .rp-col { width: min(28px, 100%); border-radius: 4px 4px 0 0; background: var(--accent); }
-.rp-cols li:not(:last-child) .rp-col { opacity: .72; }
 .rp-cols .rp-v { font-size: 12px; font-weight: 600; }
 .rp-cols .rp-k { color: var(--text-3); font-size: 12px; }
 .rp-fs { display: grid; }

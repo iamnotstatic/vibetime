@@ -37,8 +37,6 @@ function finding(n: string, text: string, extra = ''): string {
   return `<div class="rp-f"><span class="rp-n">${n}</span><div><p>${text}</p>${extra}</div></div>`;
 }
 
-const band = (b: YearReport['bands'][number]) => (b.max === null ? `${b.min}+ days` : `${b.min}-${b.max} days`);
-
 export function renderReport(r: YearReport, nav: NavContext): string {
   const monthRows = (pick: (m: YearReport['months'][number]) => number) =>
     r.months.map((m) => ({ key: MONTHS[m.month], value: pick(m) }));
@@ -56,9 +54,7 @@ export function renderReport(r: YearReport, nav: NavContext): string {
   const steady = r.steady;
   const findings = [
     finding(`${still.inDecember} of ${still.before}`, `people who started before december were still shipping in december. ${r.lateStarters} of the ${r.devs} only started in august or later.`),
-    ...(steady ? [finding(`${steady.halfPlus} of ${steady.eligible}`, `shipped on at least half the days since their first ship, counting everyone with a month or more since it. <a href="${escapeHtml(yearPath(r.mostDays.handle, r.year))}">@${most}</a> shipped on the most days: ${formatCount(r.mostDays.days)}.`,
-      rows('people by days shipped', r.bands.map((b) => ({ key: band(b), value: b.devs })), Math.max(...r.bands.map((b) => b.devs)))
-        + '<p class="rp-note">days shipped in the whole year, which mostly shows when someone started.</p>')] : []),
+    ...(steady ? [finding(`${steady.halfPlus} of ${steady.eligible}`, `shipped on at least half the days since their first ship, counting everyone with a month or more since it. <a href="${escapeHtml(yearPath(r.mostDays.handle, r.year))}">@${most}</a> shipped on the most days: ${formatCount(r.mostDays.days)}.`)] : []),
     finding(`${r.multiTool.two} of ${r.multiTool.devs}`, `used more than one AI coding tool, and ${r.multiTool.three} used three or more. below, how many people used each tool at least once.`,
       rows('people who used each tool', tools, r.devs) + unnamed),
     ...(r.weekendPct !== null ? [finding(`${r.weekendPct}%`, `of days shipped fell on a saturday or sunday, against ${Math.round(200 / 7)}% if every day were the same. it holds with the three people who shipped the most taken out.`)] : []),

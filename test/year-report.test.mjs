@@ -18,10 +18,9 @@ test('the 2026 report is not up before the year is over', () => {
 });
 
 test('the snapshot adds up', () => {
-  assert.equal(r.bands.reduce((n, b) => n + b.devs, 0), r.devs);
   assert.equal(r.months.reduce((n, m) => n + m.days, 0), r.daysShipped);
   for (const m of r.months) assert.ok(m.devs <= r.devs && m.days <= m.devs * 31);
-  assert.ok(r.mostDays.days <= 365 && r.mostDays.days >= r.bands[0].min);
+  assert.ok(r.mostDays.days <= 365 && r.mostDays.days >= 1);
   assert.ok(r.multiTool.two <= r.multiTool.devs && r.multiTool.three <= r.multiTool.two);
   assert.ok(r.shippedSessionsPct > 0 && r.shippedSessionsPct < 100);
   assert.ok(r.stillShipping.inDecember <= r.stillShipping.before && r.stillShipping.before <= r.devs);

@@ -3,7 +3,7 @@ import type { YearReport } from './report.js';
 
 export const REPORT_2026: YearReport = {
   "year": 2026,
-  "countedAt": "2027-01-01T16:36:48.035Z",
+  "countedAt": "2027-01-01T16:47:45.987Z",
   "devs": 82,
   "daysShipped": 3348,
   "ships": 34137,
@@ -84,33 +84,6 @@ export const REPORT_2026: YearReport = {
     "three": 16
   },
   "weekendPct": 24,
-  "bands": [
-    {
-      "min": 100,
-      "max": null,
-      "devs": 8
-    },
-    {
-      "min": 50,
-      "max": 99,
-      "devs": 20
-    },
-    {
-      "min": 20,
-      "max": 49,
-      "devs": 23
-    },
-    {
-      "min": 5,
-      "max": 19,
-      "devs": 19
-    },
-    {
-      "min": 1,
-      "max": 4,
-      "devs": 12
-    }
-  ],
   "steady": {
     "eligible": 76,
     "halfPlus": 28
