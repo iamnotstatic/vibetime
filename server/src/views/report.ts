@@ -2,6 +2,7 @@ import type { YearReport } from '../report.js';
 import { command, escapeHtml, formatCount, renderPage, type NavContext } from './layout.js';
 import { C, MONTHS, cardGem } from './og.js';
 import { icon } from './style.js';
+import { yearPath } from './year.js';
 
 const INSTALL = ['npm i -g vibetime-cli', 'vibe init', 'vibe login'];
 
@@ -47,15 +48,21 @@ export function renderReport(r: YearReport, nav: NavContext): string {
     ? `<p class="rp-note">${r.unnamedTools} more tool${r.unnamedTools === 1 ? ' was' : 's were'} used by fewer than three people and ${r.unnamedTools === 1 ? 'is' : 'are'} not named.</p>`
     : '';
   const most = escapeHtml(r.mostDays.handle);
+  const pageUrl = `${nav.origin}${reportPath(r.year)}`;
+  const xHref = `https://x.com/intent/post?text=${encodeURIComponent(`${r.year} on vibetime: what ${r.devs} developers shipping with AI did this year`)}&url=${encodeURIComponent(pageUrl)}`;
+  const counted = r.countedAt.slice(0, 10);
 
+  const still = r.stillShipping;
+  const steady = r.steady;
   const findings = [
-    finding(`${r.multiTool.two} of ${r.multiTool.devs}`, `used more than one AI coding tool. ${r.multiTool.three} used three or more.`),
-    finding(`${r.tools[0]?.devs ?? 0}`, `people used ${escapeHtml(r.tools[0]?.name ?? '')}, the most of any tool. the count is people who used it at least once, not a share of anything.`,
+    finding(`${still.inDecember} of ${still.before}`, `people who started before december were still shipping in december. ${r.lateStarters} of the ${r.devs} only started in august or later.`),
+    ...(steady ? [finding(`${steady.halfPlus} of ${steady.eligible}`, `shipped on at least half the days since their first ship, counting everyone with a month or more since it. <a href="${escapeHtml(yearPath(r.mostDays.handle, r.year))}">@${most}</a> shipped on the most days: ${formatCount(r.mostDays.days)}.`,
+      rows('people by days shipped', r.bands.map((b) => ({ key: band(b), value: b.devs })), Math.max(...r.bands.map((b) => b.devs)))
+        + '<p class="rp-note">days shipped in the whole year, which mostly shows when someone started.</p>')] : []),
+    finding(`${r.multiTool.two} of ${r.multiTool.devs}`, `used more than one AI coding tool, and ${r.multiTool.three} used three or more. below, how many people used each tool at least once.`,
       rows('people who used each tool', tools, r.devs) + unnamed),
-    ...(r.weekendPct !== null ? [finding(`${r.weekendPct}%`, 'of days shipped fell on a saturday or sunday. it is the same with the three people who shipped the most taken out.')] : []),
-    finding(`${r.shippedSessionsPct}%`, `of ${formatCount(r.sessions)} sessions ended in a ship. a session that ends with no commit, or only a small one, does not ship.`),
-    finding(`${r.bands[0]?.devs ?? 0}`, `people shipped on ${band(r.bands[0])} of the year. @${most} shipped on the most: ${formatCount(r.mostDays.days)}.`,
-      rows('people by days shipped', r.bands.map((b) => ({ key: band(b), value: b.devs })), Math.max(...r.bands.map((b) => b.devs)))),
+    ...(r.weekendPct !== null ? [finding(`${r.weekendPct}%`, `of days shipped fell on a saturday or sunday, against ${Math.round(200 / 7)}% if every day were the same. it holds with the three people who shipped the most taken out.`)] : []),
+    finding(`${r.shippedSessionsPct}%`, `of ${formatCount(r.sessions)} sessions ended in a ship. a session that ends with no commit, or only a small one, does not count.`),
   ].join('');
 
   return renderPage({
@@ -65,7 +72,11 @@ export function renderReport(r: YearReport, nav: NavContext): string {
     preview: { title: reportTitle(r.year), description: reportDescription(r), image: `${reportPath(r.year)}/og.png` },
     body: `<p class="y-kicker">the ${r.year} report</p>
   <h1 class="y-h1">${escapeHtml(reportTitle(r.year))}</h1>
-  <p class="y-lede rp-lede">what ${r.devs} developers shipping with AI did this year, counted from their own git history. a small community, so read it as a look back at this one, not the state of AI coding.</p>
+  <p class="y-lede rp-lede">vibetime is an open-source CLI that counts what developers ship with AI coding tools, from git metadata alone. this is what its ${r.devs} developers did in ${r.year}. a small community, so read it as a look back at this one, not the state of AI coding.</p>
+  <div class="y-share">
+    <a class="btn btn-primary" href="${escapeHtml(xHref)}" target="_blank" rel="noopener">share on X</a>
+    <button class="btn" type="button" data-copy="${escapeHtml(pageUrl)}">${icon('copy', 'copy-idle')}${icon('check', 'copy-done')}copy link</button>
+  </div>
   <div class="kpis">
     <span class="kpi"><span class="v">${formatCount(r.devs)}</span><span class="l">developers shipped</span></span>
     <span class="kpi"><span class="v">${formatCount(r.daysShipped)}</span><span class="l">days shipped</span></span>
@@ -86,12 +97,12 @@ export function renderReport(r: YearReport, nav: NavContext): string {
 
   <div class="sec-h"><h2>how this was counted</h2></div>
   <dl class="defs rp-defs">
-    <div><dt>the data</dt><dd>everyone who shipped at least once in ${r.year}, frozen at the end of december 31 utc. vibetime reads git metadata only: commits, line and file counts, never code or prompts.</dd></div>
+    <div><dt>the data</dt><dd>everyone who shipped at least once in ${r.year}, counted on ${counted}. a session still open at midnight can add a december 31 ship after that, so the live profiles may be a day ahead. vibetime reads git metadata only: commits, line and file counts, never code or prompts.</dd></div>
     <div><dt>a day shipped</dt><dd>a day, in utc, on which a person landed at least one ship. it is the headline because no counting change has ever moved it.</dd></div>
     <div><dt>a ship</dt><dd>new work a session lands with a commit: more than 50 lines or more than 3 files. until september 14 a session could ship once a day, so ship totals before then are low. the monthly charts use days for that reason.</dd></div>
     <div><dt>tools</dt><dd>a tool is named only when at least three people used it, so no number describes one person. shell wrappers and imports are not counted as tools.</dd></div>
     <div><dt>checked, then left out</dt><dd>month-to-month tool trends: codex stops running a hook that changed until it is approved again, so a drop there can be measurement rather than people leaving. also left out: time of day, because days are in utc, and commit, line and hour totals, because sessions left open inflate hours.</dd></div>
-    <div><dt>small numbers</dt><dd>${r.devs} people is a community, not a sample. a pattern made it in only if it still held without the three people who shipped the most.</dd></div>
+    <div><dt>small numbers</dt><dd>${r.devs} people is a community, not a sample. a pattern made it in only if it still held, within three points, without the three people who shipped the most.</dd></div>
   </dl>
   <p class="rp-note">the numbers come from one script, <a href="https://github.com/iamnotstatic/vibetime/blob/main/tools/year-report.mjs">tools/year-report.mjs</a>, run once after the year ended.</p>
 

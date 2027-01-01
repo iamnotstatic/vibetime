@@ -4,7 +4,8 @@ import { REPORT_2026 } from './report-2026.js';
 
 export interface YearReport {
   year: number;
-  frozenAt: string;
+  // When the script ran. Sessions still open at midnight can add days later.
+  countedAt: string;
   devs: number;
   // Distinct (person, day) pairs with a ship.
   daysShipped: number;
@@ -22,6 +23,13 @@ export interface YearReport {
   // max null means "or more".
   bands: { min: number; max: number | null; devs: number }[];
   mostDays: { handle: string; days: number };
+  // Shipped on at least half the days since their first ship, of everyone
+  // with 30+ days since it. Null when it did not hold without the top shippers.
+  steady: { eligible: number; halfPlus: number } | null;
+  // Of everyone whose first ship was before december, how many shipped in it.
+  stillShipping: { before: number; inDecember: number };
+  // First ship in august or later.
+  lateStarters: number;
 }
 
 export const REPORTS: Readonly<Record<number, YearReport>> = { 2026: REPORT_2026 };

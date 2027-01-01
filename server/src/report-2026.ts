@@ -1,9 +1,9 @@
-// Written by tools/year-report.mjs from data frozen at the end of 2026. Do not edit.
+// Written by tools/year-report.mjs after 2026 ended. Do not edit.
 import type { YearReport } from './report.js';
 
 export const REPORT_2026: YearReport = {
   "year": 2026,
-  "frozenAt": "2026-12-31T23:59:59Z",
+  "countedAt": "2027-01-01T16:36:48.035Z",
   "devs": 82,
   "daysShipped": 3348,
   "ships": 34137,
@@ -111,6 +111,15 @@ export const REPORT_2026: YearReport = {
       "devs": 12
     }
   ],
+  "steady": {
+    "eligible": 76,
+    "halfPlus": 28
+  },
+  "stillShipping": {
+    "before": 76,
+    "inDecember": 52
+  },
+  "lateStarters": 68,
   "mostDays": {
     "handle": "arewageek",
     "days": 148

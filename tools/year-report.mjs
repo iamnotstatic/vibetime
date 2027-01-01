@@ -17,6 +17,7 @@ const MIN_TOOL_DEVS = 3;
 const TOP_EXCLUDED = 3;
 // Within this many points of the full figure counts as holding.
 const HOLDS_WITHIN = 3;
+const STEADY_MIN_SPAN = 30;
 // Wrapped shells and imports, not coding agents.
 const NOT_AGENTS = ['bash', 'powershell', 'git', 'backfill'];
 const TOOL_NAMES = { claude: 'claude code', codex: 'codex', opencode: 'opencode', cursor: 'cursor', gemini: 'gemini', aster: 'aster', zcode: 'zcode' };
@@ -47,7 +48,8 @@ const [mix] = d1(`SELECT COUNT(*) AS sessions, SUM(momentum = 'shipped') AS ship
 const tools = d1(`SELECT tool, COUNT(DISTINCT user_github_id) AS devs FROM sessions WHERE ${ended} GROUP BY tool ORDER BY devs DESC, tool`);
 const [multi] = d1(`SELECT COUNT(*) AS devs, SUM(n > 1) AS two, SUM(n > 2) AS three
   FROM (SELECT COUNT(DISTINCT tool) AS n FROM sessions WHERE ${ended} AND tool NOT IN (${NOT_AGENTS.map((t) => `'${t}'`).join(',')}) GROUP BY user_github_id)`);
-const perPerson = d1(`SELECT user_github_id AS id, COUNT(*) AS days FROM ${personDays()} GROUP BY user_github_id ORDER BY days DESC`);
+const perPerson = d1(`SELECT user_github_id AS id, COUNT(*) AS days, MIN(day) AS first,
+  CAST(julianday('${to}') - julianday(MIN(day)) + 1 AS INTEGER) AS span FROM ${personDays()} GROUP BY user_github_id ORDER BY days DESC`);
 const [most] = d1(`SELECT u.handle, COUNT(*) AS days FROM ${personDays()} e JOIN users u ON u.github_id = e.user_github_id
   GROUP BY e.user_github_id ORDER BY days DESC, u.handle LIMIT 1`);
 
@@ -62,13 +64,32 @@ const weekendAll = weekend([]);
 const weekendRest = weekend(perPerson.slice(0, TOP_EXCLUDED).map((r) => r.id));
 const weekendHolds = Math.abs(weekendAll - weekendRest) <= HOLDS_WITHIN;
 
+// Most people started late in the year, so raw day counts mostly measure
+// when someone joined. Steadiness is days shipped over days since their first
+// ship, for anyone with at least STEADY_MIN_SPAN days to be steady over.
+const steadyOf = (people) => {
+  const eligible = people.filter((p) => p.span >= STEADY_MIN_SPAN);
+  return { eligible: eligible.length, halfPlus: eligible.filter((p) => p.days * 2 >= p.span).length };
+};
+const steadyAll = steadyOf(perPerson);
+const steadyRest = steadyOf(perPerson.slice(TOP_EXCLUDED));
+const steadyHolds = Math.abs(pct(steadyAll.halfPlus, steadyAll.eligible) - pct(steadyRest.halfPlus, steadyRest.eligible)) <= HOLDS_WITHIN;
+
+// Still shipping in the last month, of everyone who started before it.
+const lastMonth = `${year}-12-01`;
+const earlier = perPerson.filter((p) => p.first < lastMonth).map((p) => p.id);
+const [still] = earlier.length
+  ? d1(`SELECT COUNT(DISTINCT user_github_id) AS n FROM ${personDays(` AND day >= '${lastMonth}' AND user_github_id IN (${earlier.join(',')})`)}`)
+  : [{ n: 0 }];
+const lateStarters = perPerson.filter((p) => p.first >= `${year}-08-01`).length;
+
 const bands = [[100, null], [50, 99], [20, 49], [5, 19], [1, 4]].map(([min, max]) => ({
   min, max, devs: perPerson.filter((r) => r.days >= min && (max === null || r.days <= max)).length,
 }));
 
 const report = {
   year,
-  frozenAt: `${to}T23:59:59Z`,
+  countedAt: new Date().toISOString(),
   devs: totals.devs,
   daysShipped: totals.days,
   ships: totals.ships,
@@ -80,6 +101,9 @@ const report = {
   multiTool: { devs: multi.devs, two: multi.two, three: multi.three },
   weekendPct: weekendHolds ? weekendAll : null,
   bands,
+  steady: steadyHolds ? steadyAll : null,
+  stillShipping: { before: earlier.length, inDecember: still.n },
+  lateStarters,
   mostDays: { handle: most.handle, days: most.days },
 };
 
@@ -92,16 +116,18 @@ console.log(`  multi-tool  ${multi.two} of ${multi.devs} used 2+, ${multi.three}
 console.log(`  weekend     ${weekendAll}% of ship days, ${weekendRest}% without the top ${TOP_EXCLUDED}${weekendHolds ? '' : ', left out'}`);
 console.log('  days        ' + bands.map((b) => `${b.min}${b.max === null ? '+' : `-${b.max}`}: ${b.devs}`).join(', '));
 console.log(`  most days   ${most.handle} ${most.days}`);
+console.log(`  steady      ${steadyAll.halfPlus} of ${steadyAll.eligible} shipped on half their days, ${steadyRest.halfPlus} of ${steadyRest.eligible} without the top ${TOP_EXCLUDED}${steadyHolds ? '' : ', left out'}`);
+console.log(`  still       ${still.n} of ${earlier.length} who started before december shipped in it; ${lateStarters} started in august or later`);
 
 const top = report.tools[0];
 const post = [
   `${year} on vibetime`,
   '',
   `${report.devs} devs shipped with AI on ${report.daysShipped.toLocaleString('en-US')} days`,
+  `${still.n} of ${earlier.length} who started before december were still shipping in it`,
   `${multi.two} of ${multi.devs} used more than one agent`,
-  ...(top ? [`${top.name} was used by ${top.devs} of them`] : []),
-  ...(report.weekendPct !== null ? [`${report.weekendPct}% of ship days were on a weekend`] : []),
-  `${report.shippedSessionsPct}% of sessions ended in a ship`,
+  ...(top ? [`${top.name} was used by ${top.devs} of ${report.devs}`] : []),
+  ...(report.weekendPct !== null ? [`${report.weekendPct}% of ship days fell on a weekend`] : []),
   '',
   `the full report: vibetime.club/${year}`,
 ].join('\n');
@@ -111,7 +137,7 @@ console.log(`\n  ── ${xLength(post)}/280${xLength(post) > 280 ? ', too long 
 
 if (process.argv.includes('--write')) {
   const file = join(serverDir, 'src', `report-${year}.ts`);
-  writeFileSync(file, `// Written by tools/year-report.mjs from data frozen at the end of ${year}. Do not edit.
+  writeFileSync(file, `// Written by tools/year-report.mjs after ${year} ended. Do not edit.
 import type { YearReport } from './report.js';
 
 export const REPORT_${year}: YearReport = ${JSON.stringify(report, null, 2)};

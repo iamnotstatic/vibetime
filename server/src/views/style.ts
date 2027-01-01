@@ -399,6 +399,7 @@ div.kpis:hover { border-color: var(--line); }
 .rp-f:first-child { border-top: 0; }
 .rp-n { color: var(--accent); font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.03em; }
 .rp-f p { margin: 2px 0 0; color: var(--text-2); }
+.rp-f p a { color: var(--text); }
 .rp-rows { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 .rp-rows li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 36px; align-items: center; gap: 12px; font-size: 13px; }
 .rp-rows .rp-k { color: var(--text-2); }

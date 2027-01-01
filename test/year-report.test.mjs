@@ -24,6 +24,9 @@ test('the snapshot adds up', () => {
   assert.ok(r.mostDays.days <= 365 && r.mostDays.days >= r.bands[0].min);
   assert.ok(r.multiTool.two <= r.multiTool.devs && r.multiTool.three <= r.multiTool.two);
   assert.ok(r.shippedSessionsPct > 0 && r.shippedSessionsPct < 100);
+  assert.ok(r.stillShipping.inDecember <= r.stillShipping.before && r.stillShipping.before <= r.devs);
+  assert.ok(!r.steady || (r.steady.halfPlus <= r.steady.eligible && r.steady.eligible <= r.devs));
+  assert.ok(r.lateStarters <= r.devs);
 });
 
 test('no tool is named for fewer than three people', () => {
