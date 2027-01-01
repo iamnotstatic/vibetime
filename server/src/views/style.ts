@@ -383,7 +383,7 @@ tr.you td, tbody tr.you:hover td { background: var(--accent-wash); border-top: 1
 .trio .i { color: var(--accent); }
 
 /* the year report */
-.rp-lede { max-width: 64ch; margin: 12px 0 24px; }
+.rp-lede { margin: 12px 0 24px; }
 div.kpis:hover { border-color: var(--line); }
 .rp-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .rp-pair .panel { margin: 0; }
