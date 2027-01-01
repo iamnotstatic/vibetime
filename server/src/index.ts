@@ -8,6 +8,7 @@ import { parseBadgeHandle, parseCardHandle, parseProfileHandle, profileBadge, pr
 import { clientConfig } from './routes/config.js';
 import { myYear, parseYearPath, yearCard, yearHtml } from './routes/year.js';
 import { WRAP_PROMO } from './year.js';
+import { parseReportPath, reportCard, reportHtml } from './routes/report.js';
 import { githubCallback, githubStart, setTheme, signOut } from './routes/web-auth.js';
 import {
   createCrewPost, crewConfirmHtml, crewHtml, crewJoinPost, crewLeavePost, crewSettingsPost, crewsHtml,
@@ -58,6 +59,10 @@ export default {
       const yearPath = request.method === 'GET' ? parseYearPath(url.pathname) : null;
       if (yearPath) {
         return await (yearPath.card ? yearCard(request, env, yearPath) : yearHtml(request, env, yearPath));
+      }
+      const reportPath = request.method === 'GET' ? parseReportPath(url.pathname) : null;
+      if (reportPath) {
+        return await (reportPath.card ? reportCard(request, env, reportPath) : reportHtml(request, env, reportPath));
       }
       const crewPath = parseCrewPath(url.pathname);
       if (crewPath) {
