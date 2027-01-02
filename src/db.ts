@@ -39,6 +39,11 @@ export interface Session {
   // if it then goes idle, the reaper re-finalizes it as the clean end it already
   // had instead of downgrading it to `interrupted`.
   hadCleanEnd?: boolean;
+  // Set on a continuation: the session a hook opens when work resumes in a
+  // conversation whose session ended cleanly past the revival window (see
+  // hook.ts). Names the conversation's first session. Local only, never
+  // submitted: to the server a continuation is a session like any other.
+  continuationOf?: string;
   // The reaper ended this, not the editor, so revival stays unbounded. Neither
   // the exit code nor momentum can say so now that a reaped session keeps the
   // tier its work earned. Older records say it with `interrupted` instead.

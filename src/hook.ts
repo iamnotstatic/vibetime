@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { addSession, updateSession, getSessions, creditWork, INACTIVITY_TIMEOUT_MS, type Session } from './db.js';
 import { isGitRepo, getHeadSha, getDiffStats, measureRepos, baselineRepos, describeRepos, type GitDiffStats, type CommitFact } from './git.js';
 import { refreshAndReap } from './rescore.js';
@@ -114,7 +115,8 @@ function diffFor(session: Session, cwd: string): (GitDiffStats & { commitFacts?:
 //    gap counts as active time — as if the end never happened. Past the
 //    window a clean end is final: reviving a days-old session (`--resume`)
 //    would re-diff from its stale baseline and double-credit work that later
-//    sessions on the same repos already claimed.
+//    sessions on the same repos already claimed. Later work in the same
+//    conversation goes to a continuation instead (see continuationId).
 //
 // Sessions that ended cleanly once carry `hadCleanEnd`, so a revived one that
 // idles out again re-finalizes clean instead of downgrading to `interrupted`
@@ -128,6 +130,36 @@ function reopenKind(session: Session, now: number): 'reaped' | 'clean' | null {
   if (session.reapedAt || session.momentum === 'interrupted') return 'reaped';
   if (now - new Date(session.endedAt).getTime() <= INACTIVITY_TIMEOUT_MS) return 'clean';
   return null;
+}
+
+// Claude Desktop keeps one conversation, under one session id, open for days.
+// Once its session has ended cleanly past the revival window, later work in
+// that conversation goes to a continuation: a new session with a baseline
+// taken the moment work resumes, so it can only ever claim work from then on.
+// Each continuation links back with `continuationOf`, and the conversation's
+// events always go to its newest segment, which revives, reaps and ends
+// exactly like any other session.
+//
+// The id is derived from the conversation's id and the segment number rather
+// than random: two hook processes racing on the same event (Cursor runs its
+// own and the imported Claude hooks at once) derive the same id, so
+// addSession's id guard lets only one of them open it. It stays a uuid
+// because the server accepts nothing else.
+export function continuationId(sessionId: string, segment: number): string {
+  const hex = createHash('sha256').update(`${sessionId}:${segment}`).digest('hex');
+  // RFC 9562 version 8 (custom), with the standard variant bits.
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+// The session a conversation's events belong to: its newest continuation, or
+// the session it opened with. Continuation ids are derived, so the count of
+// continuations also names the next one.
+function currentSegment(sessionId: string): { session: Session | undefined; continuations: number } {
+  const sessions = getSessions();
+  const continuations = sessions.filter((s) => s.continuationOf === sessionId);
+  const newest = [...continuations].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))[0];
+  return { session: newest ?? sessions.find((s) => s.id === sessionId), continuations: continuations.length };
 }
 
 export async function handleHook(event: string, raw: string, tool: HookTool = 'claude'): Promise<void> {
@@ -183,7 +215,7 @@ async function startHousekeeping(): Promise<void> {
   if (await refreshAndReap()) await flushPendingSubmissions(HOOK_NETWORK_BUDGET_MS).catch(() => {});
 }
 
-async function openSession(sessionId: string, cwd: string, tool: HookTool): Promise<boolean> {
+async function openSession(sessionId: string, cwd: string, tool: HookTool, continuationOf?: string): Promise<boolean> {
   // The repo the session started in, or — when it started from a directory that
   // holds repos rather than being one — the repos inside it. Desktop fires
   // SessionStart for every session, including quick questions asked from a
@@ -208,6 +240,7 @@ async function openSession(sessionId: string, cwd: string, tool: HookTool): Prom
     lastActivityAt: startedAt,
     startSha: repos.length === 1 ? repos[0].startSha : '',
     repos,
+    ...(continuationOf ? { continuationOf } : {}),
   };
 
   try {
@@ -218,7 +251,7 @@ async function openSession(sessionId: string, cwd: string, tool: HookTool): Prom
 }
 
 async function onActivity(sessionId: string, cwd: string, tool: HookTool): Promise<void> {
-  const session = getSessions().find((s) => s.id === sessionId);
+  const { session, continuations } = currentSegment(sessionId);
   // A conversation we never saw start: open before the hooks were installed,
   // or any Cursor Agent conversation, since Cursor 3.20 sends no sessionStart
   // for those. Its baseline is now, so only work from here on counts. All
@@ -234,7 +267,14 @@ async function onActivity(sessionId: string, cwd: string, tool: HookTool): Promi
 
   const now = Date.now();
   const reopen = reopenKind(session, now);
-  if (session.exitCode !== -1 && !reopen) return; // finalized — stale events can't revive it
+  if (session.exitCode !== -1 && !reopen) {
+    // Ended cleanly past the revival window, so the session itself stays
+    // final. A prompt or tool call is work happening now, though: continue the
+    // conversation in a new session whose baseline is this moment. As with an
+    // unseen conversation, nothing from before this event is its to claim.
+    if (await openSession(continuationId(sessionId, continuations + 1), cwd, tool, sessionId)) await startHousekeeping();
+    return;
+  }
 
   const lastMs = new Date(session.lastActivityAt || session.startedAt).getTime();
   const gap = Math.max(now - lastMs, 0);
@@ -272,7 +312,7 @@ async function onActivity(sessionId: string, cwd: string, tool: HookTool): Promi
   }
 
   try {
-    await updateSession(sessionId, updates);
+    await updateSession(session.id, updates);
   } catch {}
 
   await submitProgress({ ...session, ...updates });
@@ -309,7 +349,7 @@ async function submitProgress(session: Session): Promise<void> {
 }
 
 async function onSessionEnd(sessionId: string, cwd: string): Promise<void> {
-  const session = getSessions().find((s) => s.id === sessionId);
+  const { session } = currentSegment(sessionId);
   if (!session) return;
 
   const now = Date.now();
@@ -335,7 +375,7 @@ async function onSessionEnd(sessionId: string, cwd: string): Promise<void> {
   Object.assign(updates, trackShipEvents(session, stats ?? session, config, now) ?? {});
 
   try {
-    await updateSession(sessionId, updates);
+    await updateSession(session.id, updates);
   } catch {}
 
   await flushPendingSubmissions(1500).catch(() => {});
